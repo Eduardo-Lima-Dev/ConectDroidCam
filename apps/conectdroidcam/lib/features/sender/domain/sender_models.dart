@@ -237,6 +237,18 @@ class RemoteStreamEvent extends SenderEvent {
   final StreamInfo? stream;
 }
 
+class MicrophoneEvent extends SenderEvent {
+  const MicrophoneEvent(this.enabled);
+
+  final bool enabled;
+}
+
+class MicrophoneErrorEvent extends SenderEvent {
+  const MicrophoneErrorEvent(this.message);
+
+  final String message;
+}
+
 class CameraChangedEvent extends SenderEvent {
   const CameraChangedEvent(this.preview);
 

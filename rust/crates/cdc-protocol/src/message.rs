@@ -137,6 +137,8 @@ pub enum Message {
         facing: Facing,
         can_switch: bool,
         streaming: bool,
+        #[serde(default)]
+        audio: bool,
     },
     #[serde(rename = "stream.start")]
     StreamStart { width: u32, height: u32, fps: u32 },
@@ -284,6 +286,7 @@ mod tests {
                 facing: Facing::Back,
                 can_switch: true,
                 streaming: false,
+                audio: true,
             },
             Message::StreamStart {
                 width: 1920,
@@ -379,7 +382,9 @@ mod tests {
             facing: Facing::Front,
             can_switch: true,
             streaming: true,
+            audio: true,
         });
+        assert!(caps.contains(r#""audio":true"#), "{caps}");
         assert!(caps.contains(r#""fpsOptions":[30]"#), "{caps}");
         assert!(caps.contains(r#""canSwitch":true"#), "{caps}");
         assert!(caps.contains(r#""facing":"front""#), "{caps}");

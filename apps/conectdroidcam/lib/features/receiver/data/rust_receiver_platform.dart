@@ -139,6 +139,7 @@ class RustReceiverPlatform implements ReceiverPlatform {
             front: e.front,
             canSwitch: e.canSwitch,
             streaming: e.streaming,
+            audio: e.audio,
           ),
         );
       case api.ReceiverEventKind.pairingCode:
@@ -195,6 +196,10 @@ class RustReceiverPlatform implements ReceiverPlatform {
   @override
   Future<String?> switchCamera({bool? front}) async =>
       api.phoneSwitchCamera(front: front);
+
+  @override
+  Future<String?> setMicrophone(bool enabled) async =>
+      api.phoneSetAudio(enabled: enabled);
 
   @override
   Future<bool> ffmpegAvailable() => api.ffmpegAvailable();

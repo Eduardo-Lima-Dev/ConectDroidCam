@@ -141,6 +141,10 @@ class FakeReceiverPlatform implements ReceiverPlatform {
   );
 
   @override
+  Future<String?> setMicrophone(bool enabled) =>
+      _command('mic ${enabled ? 'on' : 'off'}');
+
+  @override
   Future<bool> ffmpegAvailable() async => ffmpeg;
 
   @override

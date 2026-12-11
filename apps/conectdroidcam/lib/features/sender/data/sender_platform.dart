@@ -8,6 +8,9 @@ abstract interface class SenderPlatform {
   Future<bool> hasCameraPermission();
   Future<bool> requestCameraPermission();
   Future<void> openAppSettings();
+  Future<bool> hasMicPermission();
+  Future<bool> requestMicPermission();
+  Future<bool> setMicrophone(bool enabled);
   Future<SenderCapabilities> listModes();
   Future<List<LocalAddress>> localAddresses();
   Future<PreviewInfo> startPreview();
@@ -71,6 +74,16 @@ class ChannelSenderPlatform implements SenderPlatform {
 
   @override
   Future<void> openAppSettings() => _call<void>('openAppSettings');
+
+  @override
+  Future<bool> hasMicPermission() => _call<bool>('hasMicPermission');
+
+  @override
+  Future<bool> requestMicPermission() => _call<bool>('requestMicPermission');
+
+  @override
+  Future<bool> setMicrophone(bool enabled) =>
+      _call<bool>('setMicrophone', {'enabled': enabled});
 
   @override
   Future<SenderCapabilities> listModes() async {
@@ -250,6 +263,10 @@ class ChannelSenderPlatform implements SenderPlatform {
                 )
               : null,
         );
+      case 'audio':
+        return MicrophoneEvent(raw['enabled']! as bool);
+      case 'audioError':
+        return MicrophoneErrorEvent(raw['message']! as String);
       case 'camera':
         return CameraChangedEvent(_parsePreview(raw));
       case 'pairing':

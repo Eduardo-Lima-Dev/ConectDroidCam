@@ -137,6 +137,7 @@ pub struct ReceiverEvent {
     pub streaming: bool,
     pub front: bool,
     pub can_switch: bool,
+    pub audio: bool,
 }
 
 impl ReceiverEvent {
@@ -162,6 +163,7 @@ impl ReceiverEvent {
             streaming: false,
             front: false,
             can_switch: false,
+            audio: false,
         }
     }
 }
@@ -220,6 +222,7 @@ impl From<SessionEvent> for ReceiverEvent {
                 front,
                 can_switch,
                 streaming,
+                audio,
             } => Self {
                 modes: modes
                     .into_iter()
@@ -235,6 +238,7 @@ impl From<SessionEvent> for ReceiverEvent {
                 front,
                 can_switch,
                 streaming,
+                audio,
                 ..Self::new(ReceiverEventKind::Capabilities)
             },
             SessionEvent::PairingCode {
@@ -382,6 +386,7 @@ pub fn connect_phone(
         own_fingerprint: identity.fingerprint(),
         phone_fingerprint: link.peer_fingerprint,
         preview,
+        microphone: cfg!(target_os = "linux"),
         ..SessionOptions::default()
     };
     thread::spawn(move || {
@@ -452,6 +457,10 @@ pub fn phone_stop_stream() -> Option<String> {
 
 pub fn phone_set_fps(fps: u32) -> Option<String> {
     command(Message::FpsSet { fps })
+}
+
+pub fn phone_set_audio(enabled: bool) -> Option<String> {
+    command(Message::AudioSet { enabled })
 }
 
 pub fn phone_switch_camera(front: Option<bool>) -> Option<String> {

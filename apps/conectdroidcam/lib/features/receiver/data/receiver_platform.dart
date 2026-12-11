@@ -32,6 +32,8 @@ abstract interface class ReceiverPlatform {
 
   Future<String?> switchCamera({bool? front});
 
+  Future<String?> setMicrophone(bool enabled);
+
   Future<bool> ffmpegAvailable();
 
   Future<List<VideoDevice>> listVideoDevices();

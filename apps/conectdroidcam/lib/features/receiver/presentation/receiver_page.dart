@@ -783,6 +783,21 @@ class _PhoneControls extends ConsumerWidget {
               ),
           ],
         ),
+        SwitchListTile(
+          key: const Key('phone-mic-switch'),
+          contentPadding: EdgeInsets.zero,
+          secondary: Icon(caps.audio ? Icons.mic : Icons.mic_off_outlined),
+          title: const Text('Microfone do celular'),
+          subtitle: Text(
+            caps.audio
+                ? 'Chegando no dispositivo "ConectDroidCam Microfone". No OBS e '
+                      'nos programas, escolha esse dispositivo como microfone.'
+                : 'Desligado. O dispositivo "ConectDroidCam Microfone" aparece '
+                      'enquanto o celular estiver conectado, mas fica mudo.',
+          ),
+          value: caps.audio,
+          onChanged: controller.setPhoneMicrophone,
+        ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 16,

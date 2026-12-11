@@ -11,6 +11,7 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=all
+  - --filesystem=xdg-run/pipewire-0
   - --talk-name=org.kde.StatusNotifierWatcher
 
 modules:
@@ -22,9 +23,9 @@ modules:
         --disable-ffplay --disable-ffprobe --disable-network --disable-autodetect
         --enable-ffmpeg --enable-avdevice --enable-avfilter
         --enable-swscale --enable-outdev=v4l2 --enable-protocol=file,pipe
-        --enable-demuxer=h264 --enable-parser=h264,mjpeg --enable-decoder=h264,mjpeg
-        --enable-encoder=mjpeg,rawvideo --enable-muxer=image2pipe,null,rawvideo
-        --enable-filter=scale,transpose,pad,setsar,split,fps,null,format
+        --enable-demuxer=h264,aac --enable-parser=h264,mjpeg,aac --enable-decoder=h264,mjpeg,aac
+        --enable-encoder=mjpeg,rawvideo,pcm_s16le --enable-muxer=image2pipe,null,rawvideo,pcm_s16le
+        --enable-filter=scale,transpose,pad,setsar,split,fps,null,format,aresample,aformat,anull
       - make -j$(nproc)
       - make install
     sources:
