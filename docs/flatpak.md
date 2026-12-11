@@ -46,9 +46,24 @@ Para o **Flathub**, onde tudo precisa ser compilado offline a partir do código-
 
 O workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) roda:
 
-- a cada PR para a `main`: gera o `ConectDroidCam.flatpak` e o APK como artefatos (o CI, com os testes e validação dos metadados Flatpak, roda pelo `ci.yml`);
-- a cada push na `main`: roda o CI, o APK e o Flatpak e, **só se os três passarem**, cria uma release automática `build-N` com os dois arquivos e as notas tiradas dos commits desde a release anterior, e publica o repositório Flatpak no GitHub Pages;
-- a cada tag `v*`: anexa o `.flatpak` à release dessa tag.
+- a cada PR para a `main`: gera o `ConectDroidCam.flatpak` e o APK como artefatos, mas só os que o PR afeta (o CI, com os testes e validação dos metadados Flatpak, roda pelo `ci.yml`);
+- a cada push na `main`: roda o CI e gera só o que mudou. Se todos os jobs necessários passarem, cria uma release automática `build-N` com os arquivos gerados e as notas tiradas dos commits desde a release anterior. O repositório Flatpak no GitHub Pages só é republicado quando o Flatpak foi gerado;
+- a cada tag `v*`: gera os dois e anexa o `.flatpak` à release dessa tag;
+- na execução manual (`workflow_dispatch`): gera os dois.
+
+### O que dispara cada build
+
+O script [`scripts/ci/detectar-mudancas.sh`](../scripts/ci/detectar-mudancas.sh) compara os arquivos alterados com a base (a base do PR, ou o commit anterior do push):
+
+| Mudou | APK | Flatpak |
+|---|---|---|
+| `apps/conectdroidcam/` fora de `android/`, `linux/`, `macos/` e `ios/` (Dart, assets, `pubspec`) | sim | sim |
+| `apps/conectdroidcam/android/` | sim | não |
+| `apps/conectdroidcam/linux/`, `rust/`, `flatpak/` (menos `flathub/`), `packaging/linux/`, `LICENSE`, `scripts/setup/linux-webcam-virtual.sh` | não | sim |
+| `.flutter-version`, `release.yml`, `scripts/ci/` | sim | sim |
+| só docs, `macos/`, `ios/`, `flatpak/flathub/` | não | não |
+
+Quando uma release não traz um dos arquivos, as notas apontam a release mais recente que o tem. Os apps de cada plataforma só olham releases que contêm o arquivo delas, então o Android continua enxergando o último APK e o Linux o último `.flatpak`. Reenviar o arquivo antigo numa release nova faria o app achar que há atualização, porque o número do build embutido ficaria menor que o da tag.
 
 O APK é assinado com a chave de release e o seu `versionCode` é o mesmo `N` da tag `build-N`; o repositório Flatpak é assinado com a chave GPG. As duas chaves e o que fazer com elas estão em [atualizacoes.md](atualizacoes.md).
 
