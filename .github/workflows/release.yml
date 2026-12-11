@@ -21,6 +21,23 @@ env:
   PAGES_URL: https://eduardo-lima-dev.github.io/ConectDroidCam
 
 jobs:
+  mudancas:
+    name: Detectar o que mudou
+    runs-on: ubuntu-24.04
+    outputs:
+      apk: ${{ steps.detectar.outputs.apk }}
+      flatpak: ${{ steps.detectar.outputs.flatpak }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: detectar
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+        run: scripts/ci/detectar-mudancas.sh
+
   ci:
     name: CI (testes)
     if: github.event_name == 'push'
@@ -28,6 +45,8 @@ jobs:
 
   apk:
     name: Gerar o APK (Android)
+    needs: mudancas
+    if: needs.mudancas.outputs.apk == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +96,8 @@ jobs:
 
   flatpak:
     name: Gerar o .flatpak
+    needs: mudancas
+    if: needs.mudancas.outputs.flatpak == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -180,8 +201,11 @@ jobs:
 
   release:
     name: Release automática (só em push na main)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [ci, flatpak, apk]
+    if: >-
+      ${{ !cancelled() && !failure()
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && (needs.mudancas.outputs.apk == 'true' || needs.mudancas.outputs.flatpak == 'true') }}
+    needs: [mudancas, ci, flatpak, apk]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -195,14 +219,31 @@ jobs:
           merge-multiple: true
       - name: Renomear os arquivos com a versão do build
         run: |
+          shopt -s nullglob
           ls -l dist/arquivos
-          mv dist/arquivos/*.apk "dist/arquivos/ConectDroidCam-${GITHUB_RUN_NUMBER}.apk"
-          mv dist/arquivos/*.flatpak "dist/arquivos/ConectDroidCam-${GITHUB_RUN_NUMBER}.flatpak"
+          for f in dist/arquivos/*.apk; do
+            mv "$f" "dist/arquivos/ConectDroidCam-${GITHUB_RUN_NUMBER}.apk"
+          done
+          for f in dist/arquivos/*.flatpak; do
+            mv "$f" "dist/arquivos/ConectDroidCam-${GITHUB_RUN_NUMBER}.flatpak"
+          done
       - name: Criar a release com os commits desde a anterior
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="build-${GITHUB_RUN_NUMBER}"
+          ultima_com() {
+            local extensao="$1" tag nomes
+            for tag in $(gh release list --limit 30 --json tagName --jq '.[].tagName'); do
+              nomes="$(gh release view "$tag" --json assets --jq '.assets[].name')"
+              if grep -q "\.${extensao}$" <<< "$nomes"; then
+                echo "$tag"
+                return 0
+              fi
+            done
+          }
+          ULTIMA_APK="$(ultima_com apk)"
+          ULTIMA_FLATPAK="$(ultima_com flatpak)"
           ANTERIOR="$(git describe --tags --match 'build-*' --abbrev=0 HEAD 2>/dev/null || true)"
           if [ -n "$ANTERIOR" ]; then
             INTERVALO="${ANTERIOR}..HEAD"
@@ -218,8 +259,16 @@ jobs:
             echo
             echo "## Arquivos"
             echo
-            echo "- **ConectDroidCam-${GITHUB_RUN_NUMBER}.flatpak**: app do Linux. Instale com \`flatpak install --user ConectDroidCam-${GITHUB_RUN_NUMBER}.flatpak\`; depois ele se atualiza pelo repositório abaixo."
-            echo "- **ConectDroidCam-${GITHUB_RUN_NUMBER}.apk**: app do Android. Depois de instalado, o próprio app avisa quando há versão nova."
+            if [ -e "dist/arquivos/ConectDroidCam-${GITHUB_RUN_NUMBER}.flatpak" ]; then
+              echo "- **ConectDroidCam-${GITHUB_RUN_NUMBER}.flatpak**: app do Linux. Instale com \`flatpak install --user ConectDroidCam-${GITHUB_RUN_NUMBER}.flatpak\`; depois ele se atualiza pelo repositório abaixo."
+            else
+              echo "- **Linux**: sem mudanças nesta build, então não há \`.flatpak\` novo. A última versão está em ${ULTIMA_FLATPAK:-nenhuma release anterior}."
+            fi
+            if [ -e "dist/arquivos/ConectDroidCam-${GITHUB_RUN_NUMBER}.apk" ]; then
+              echo "- **ConectDroidCam-${GITHUB_RUN_NUMBER}.apk**: app do Android. Depois de instalado, o próprio app avisa quando há versão nova."
+            else
+              echo "- **Android**: sem mudanças nesta build, então não há APK novo. A última versão está em ${ULTIMA_APK:-nenhuma release anterior}."
+            fi
             echo
             echo "## Linux com atualizações automáticas"
             echo
@@ -236,8 +285,11 @@ jobs:
 
   pages:
     name: Publicar o repositório Flatpak (GitHub Pages)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [ci, flatpak, apk]
+    if: >-
+      ${{ !cancelled() && !failure()
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.mudancas.outputs.flatpak == 'true' }}
+    needs: [mudancas, ci, flatpak, apk]
     runs-on: ubuntu-24.04
     permissions:
       pages: write
