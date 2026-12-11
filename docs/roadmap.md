@@ -178,7 +178,7 @@ Objetivo original: instalar o receptor do Linux por `flatpak install flathub <id
 
 ### Verificado nesta máquina
 - `flatpak` 1.18 está instalado.
-- O runtime `org.gnome.Platform//51` (base Freedesktop `26.08`) e o `org.freedesktop.Platform` `25.08`/`26.08` estão em uso.
+- O runtime `org.gnome.Platform//50` (base Freedesktop `25.08`) e o `org.freedesktop.Platform` `25.08`/`26.08` estão em uso.
 - O app do Linux compila em release e o pacote (28 MB, sem bibliotecas faltando) roda fora da pasta do projeto, com o `libcdc_ffi.so` ao lado do executável.
 - `LICENSE` (GPL-3.0-or-later) foi adicionado na raiz.
 - O identificador do app no Linux é `io.github.eduardo_lima_dev.ConectDroidCam` (o Android, o iOS e o macOS continuam com `dev.eduardolima.conectdroidcam`).
@@ -194,7 +194,7 @@ Objetivo original: instalar o receptor do Linux por `flatpak install flathub <id
 ### O que o Flatpak precisa resolver
 1. **O módulo `v4l2loopback` é do kernel e não cabe num Flatpak.** O app depende das seis webcams virtuais, criadas com `sudo` no sistema. O Flatpak **não consegue** instalar o módulo nem rodar `sudo`. Caminho provável: o usuário instala o `v4l2loopback` pelo pacote da distribuição e roda o script de instalação no host (ou um pacote pequeno do host, como PKGBUILD ou `.deb`, que faça isso). O app precisa **detectar a falta e explicar** o que fazer, como já faz. Em máquinas com Secure Boot, o módulo ainda precisa ser assinado. **A aceitação disso pelo Flathub precisa ser confirmada na política atual.**
 2. **Escrever em `/dev/videoN`** exige a permissão `--device=all`, a mesma que o OBS em Flatpak já usa. O Flathub costuma pedir justificativa para ela.
-3. **`ffmpeg`.** O app chama o `ffmpeg` como programa e precisa do decodificador H.264. O manifesto do repositório próprio **embarca um `ffmpeg` mínimo** (só o que o app usa), com as otimizações em assembly ligadas (o `nasm` vem no `org.gnome.Sdk` 51). **Ainda não pesquisei se esse caminho é aceito no Flathub.**
+3. **`ffmpeg`.** O app chama o `ffmpeg` como programa e precisa do decodificador H.264. O manifesto do repositório próprio **embarca um `ffmpeg` mínimo** (só o que o app usa), com as otimizações em assembly ligadas (o `nasm` vem no `org.gnome.Sdk` 50). **Ainda não pesquisei se esse caminho é aceito no Flathub.**
 4. **Compilar sem rede.** O Flathub compila sem acesso à internet: as dependências do Rust (`cargo`) precisam estar vendorizadas e as do Flutter (SDK e `pub`) precisam estar num cache offline. Há ferramentas da comunidade para isso (geradores de fontes para `cargo` e para Flutter); **precisam ser avaliadas**. Hoje o CMake chama o `cargo` durante o build do Flutter, o que terá de funcionar dentro do sandbox de build.
 5. **Rede.** `--share=network` para o TCP com o celular e para o mDNS. Falta **confirmar que o mDNS (multicast) funciona dentro do sandbox**.
 6. **Configurações.** O arquivo de configurações cai em `~/.var/app/<id>/config/` sozinho, pois usa `XDG_CONFIG_HOME`. Deve funcionar sem mudança; precisa de teste.
