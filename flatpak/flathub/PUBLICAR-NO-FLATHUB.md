@@ -32,9 +32,9 @@ Instale os runtimes/extensões necessários uma vez:
 ```sh
 flatpak install --user flathub \
   org.flatpak.Builder \
-  org.gnome.Platform//51 \
-  org.gnome.Sdk//51 \
-  org.freedesktop.Sdk.Extension.rust-stable//26.08
+  org.gnome.Platform//50 \
+  org.gnome.Sdk//50 \
+  org.freedesktop.Sdk.Extension.rust-stable//25.08
 ```
 
 Gere o manifesto final do Flathub e valide com `flatpak-builder-lint`:

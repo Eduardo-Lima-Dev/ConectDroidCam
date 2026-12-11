@@ -21,7 +21,7 @@ O app publicado segue o ramo `stable`. Se você tinha o app instalado pelo `inst
 scripts/flatpak/instalar-local.sh
 ```
 
-O script gera o bundle de release (`flutter build linux --release`), monta o Flatpak com `org.flatpak.Builder` e instala para o seu usuário. Precisa do runtime `org.gnome.Platform//51` e do `org.gnome.Sdk//51` do Flathub. Para abrir: `flatpak run io.github.eduardo_lima_dev.ConectDroidCam`, ou pelo menu de aplicativos.
+O script gera o bundle de release (`flutter build linux --release`), monta o Flatpak com `org.flatpak.Builder` e instala para o seu usuário. Precisa do runtime `org.gnome.Platform//50` e do `org.gnome.Sdk//50` do Flathub. Para abrir: `flatpak run io.github.eduardo_lima_dev.ConectDroidCam`, ou pelo menu de aplicativos.
 
 ## O que vai dentro
 

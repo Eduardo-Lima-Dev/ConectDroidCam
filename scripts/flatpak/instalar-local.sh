@@ -11,9 +11,9 @@ if [[ "${1:-}" != "--sem-build-flutter" ]]; then
   (cd "$RAIZ/apps/conectdroidcam" && flutter build linux --release)
 fi
 
-if ! flatpak info --user org.gnome.Platform//51 >/dev/null 2>&1 \
-  || ! flatpak info --user org.gnome.Sdk//51 >/dev/null 2>&1; then
-  echo "Falta o runtime: flatpak install --user flathub org.gnome.Platform//51 org.gnome.Sdk//51" >&2
+if ! flatpak info --user org.gnome.Platform//50 >/dev/null 2>&1 \
+  || ! flatpak info --user org.gnome.Sdk//50 >/dev/null 2>&1; then
+  echo "Falta o runtime: flatpak install --user flathub org.gnome.Platform//50 org.gnome.Sdk//50" >&2
   exit 1
 fi
 
