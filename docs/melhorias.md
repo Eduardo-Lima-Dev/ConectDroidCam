@@ -2,7 +2,7 @@
 
 Lista das correções e das funcionalidades sugeridas na revisão de 26/11/2026, com o estado de cada uma. Cada item tem um código (por exemplo, `F-PC-4`) para ser pedido depois pelo nome.
 
-**Última atualização:** 26/11/2026.
+**Última atualização:** 11/12/2026.
 
 Legenda: ✅ feito · 🟡 feito em parte · ⬜ não feito · ➖ não precisou.
 
