@@ -70,4 +70,6 @@ O APK é assinado com a chave de release e o seu `versionCode` é o mesmo `N` da
 ## Limitações conhecidas
 
 - A identidade (certificado) e os celulares pareados ficam em `~/.var/app/io.github.eduardo_lima_dev.ConectDroidCam/config`, separados do app de desenvolvimento. Por isso, o primeiro uso do Flatpak pede o pareamento de novo.
+- O Flatpak usa o runtime **GNOME 50** de propósito. Com o GNOME 51 e o Mesa 26.2.8 da extensão `org.freedesktop.Platform.GL.default//26.08`, o GTK3 não cria o contexto OpenGL no Wayland (`Failed to create OpenGL context: Nenhuma configuração disponível para o formato de pixel dado`), o Flutter não desenha nada e a janela fica preta. Forçar o X11 (`--socket=x11`) evita o erro, mas a janela abre sem barra de título e maior que a tela. Antes de voltar para o GNOME 51, confira com a build de teste: `flatpak run io.github.eduardo_lima_dev.ConectDroidCam` precisa abrir sem erros de OpenGL no log.
+- O botão de minimizar e o de maximizar só aparecem se o GNOME estiver configurado para isso; o padrão mostra só o de fechar. Para mostrar os três: `gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'`.
 - O módulo `v4l2loopback` é do kernel do Linux e precisa estar instalado no sistema hospedeiro; dentro do Flatpak, o app exibe o comando que extrai o `linux-webcam-virtual.sh` empacotado.

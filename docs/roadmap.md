@@ -2,7 +2,7 @@
 
 Plano de desenvolvimento do ConectDroidCam, com o estado de cada fase. É a fonte de verdade sobre **o que já foi feito e o que falta**; atualize-o junto com o código.
 
-**Última atualização:** 26/11/2026.
+**Última atualização:** 11/12/2026.
 
 ## Objetivo
 
@@ -53,7 +53,7 @@ Legenda: ✅ feito · 🟡 parcial · ⬜ não começou.
 | 1 | Spikes e gate G0 | 🟡 |
 | 2 | Fundação (protocolo, testes, CI) | ✅ |
 | 3 | Emissor móvel | 🟡 (Android em boa parte; iOS não começou) |
-| 4 | Núcleo e app do computador | 🟡 (Linux com pareamento, TLS, prévia e controle do celular; falta bandeja, decodificação por hardware e macOS) |
+| 4 | Núcleo e app do computador | 🟡 (Linux com pareamento, TLS, prévia, controle do celular e bandeja; falta decodificação por hardware e macOS) |
 | 5 | Saídas (webcam virtual, microfone, OBS) | 🟡 (webcam virtual no Linux; falta microfone e macOS) |
 | 6 | USB | ⬜ |
 | 7 | Robustez e segurança | 🟡 (reconexão automática; faltam testes negativos e medições) |
