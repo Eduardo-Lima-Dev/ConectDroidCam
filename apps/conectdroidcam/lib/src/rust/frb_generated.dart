@@ -64,7 +64,7 @@ class CdcCore extends BaseEntrypoint<CdcCoreApi, CdcCoreApiImpl, CdcCoreWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1450394323;
+  int get rustContentHash => 2020607054;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -93,6 +93,8 @@ abstract class CdcCoreApi extends BaseApi {
   Future<void> crateApiDisconnectPhone();
 
   Future<bool> crateApiFfmpegAvailable();
+
+  Future<String?> crateApiPhoneSetAudio({required bool enabled});
 
   Future<String?> crateApiPhoneSetFps({required int fps});
 
@@ -315,6 +317,34 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
       const TaskConstMeta(debugName: "ffmpeg_available", argNames: []);
 
   @override
+  Future<String?> crateApiPhoneSetAudio({required bool enabled}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_bool(enabled, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPhoneSetAudioConstMeta,
+        argValues: [enabled],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPhoneSetAudioConstMeta =>
+      const TaskConstMeta(debugName: "phone_set_audio", argNames: ["enabled"]);
+
+  @override
   Future<String?> crateApiPhoneSetFps({required int fps}) {
     return handler.executeNormal(
       NormalTask(
@@ -324,7 +354,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -358,7 +388,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -387,7 +417,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -415,7 +445,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -447,7 +477,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 10,
+              funcId: 11,
               port: port_,
             );
           },
@@ -483,7 +513,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -512,7 +542,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 13,
             port: port_,
           );
         },
@@ -539,7 +569,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 14,
             port: port_,
           );
         },
@@ -578,7 +608,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 14,
+              funcId: 15,
               port: port_,
             );
           },
@@ -609,7 +639,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 16,
             port: port_,
           );
         },
@@ -637,7 +667,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -807,8 +837,8 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
   ReceiverEvent dco_decode_receiver_event(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 20)
-      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
+    if (arr.length != 21)
+      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
     return ReceiverEvent(
       kind: dco_decode_receiver_event_kind(arr[0]),
       text: dco_decode_String(arr[1]),
@@ -830,6 +860,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
       streaming: dco_decode_bool(arr[17]),
       front: dco_decode_bool(arr[18]),
       canSwitch: dco_decode_bool(arr[19]),
+      audio: dco_decode_bool(arr[20]),
     );
   }
 
@@ -1126,6 +1157,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
     var var_streaming = sse_decode_bool(deserializer);
     var var_front = sse_decode_bool(deserializer);
     var var_canSwitch = sse_decode_bool(deserializer);
+    var var_audio = sse_decode_bool(deserializer);
     return ReceiverEvent(
       kind: var_kind,
       text: var_text,
@@ -1147,6 +1179,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
       streaming: var_streaming,
       front: var_front,
       canSwitch: var_canSwitch,
+      audio: var_audio,
     );
   }
 
@@ -1463,6 +1496,7 @@ class CdcCoreApiImpl extends CdcCoreApiImplPlatform implements CdcCoreApi {
     sse_encode_bool(self.streaming, serializer);
     sse_encode_bool(self.front, serializer);
     sse_encode_bool(self.canSwitch, serializer);
+    sse_encode_bool(self.audio, serializer);
   }
 
   @protected

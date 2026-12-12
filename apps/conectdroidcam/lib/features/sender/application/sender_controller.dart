@@ -44,6 +44,7 @@ class SenderState {
     this.pairing,
     this.pairedComputers = const [],
     this.controls = CameraControls.none,
+    this.microphone = false,
   });
 
   final SenderPhase phase;
@@ -81,6 +82,8 @@ class SenderState {
 
   final CameraControls controls;
 
+  final bool microphone;
+
   bool get isStreaming => phase == SenderPhase.streaming;
 
   LocalAddress? get lanAddress {
@@ -114,6 +117,7 @@ class SenderState {
     PairingRequestEvent? Function()? pairing,
     List<PairedComputer>? pairedComputers,
     CameraControls? controls,
+    bool? microphone,
   }) {
     return SenderState(
       phase: phase ?? this.phase,
@@ -139,6 +143,7 @@ class SenderState {
       pairing: pairing != null ? pairing() : this.pairing,
       pairedComputers: pairedComputers ?? this.pairedComputers,
       controls: controls ?? this.controls,
+      microphone: microphone ?? this.microphone,
     );
   }
 }
@@ -311,6 +316,36 @@ class SenderController extends Notifier<SenderState> {
   Future<void> setTorch(bool value) async {
     if (!state.controls.torchSupported) return;
     await _adjust(() => _platform.setTorch(value));
+  }
+
+  Future<void> setMicrophone(bool enabled) async {
+    if (state.busy || state.preview == null) return;
+    if (!enabled) {
+      try {
+        final on = await _platform.setMicrophone(false);
+        state = state.copyWith(microphone: on, notice: () => null);
+      } on SenderException catch (e) {
+        state = state.copyWith(notice: () => e.message);
+      }
+      return;
+    }
+    try {
+      var granted = await _platform.hasMicPermission();
+      if (!granted) granted = await _platform.requestMicPermission();
+      if (!granted) {
+        state = state.copyWith(
+          microphone: false,
+          notice: () =>
+              'Sem a permissão do microfone não dá para enviar o som. '
+              'Você pode permitir nas configurações do app.',
+        );
+        return;
+      }
+      final on = await _platform.setMicrophone(true);
+      state = state.copyWith(microphone: on, notice: () => null);
+    } on SenderException catch (e) {
+      state = state.copyWith(microphone: false, notice: () => e.message);
+    }
   }
 
   Future<void> openAppSettings() async {
@@ -498,6 +533,10 @@ class SenderController extends Notifier<SenderState> {
             busy: false,
           );
         }
+      case MicrophoneEvent(:final enabled):
+        state = state.copyWith(microphone: enabled);
+      case MicrophoneErrorEvent(:final message):
+        state = state.copyWith(microphone: false, notice: () => message);
       case CameraChangedEvent(:final preview):
         state = state.copyWith(preview: () => preview);
         unawaited(_refreshModes().then((_) => _loadControls()));

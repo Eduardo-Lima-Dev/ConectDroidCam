@@ -54,7 +54,7 @@ Legenda: ✅ feito · 🟡 parcial · ⬜ não começou.
 | 2 | Fundação (protocolo, testes, CI) | ✅ |
 | 3 | Emissor móvel | 🟡 (Android em boa parte; iOS não começou) |
 | 4 | Núcleo e app do computador | 🟡 (Linux com pareamento, TLS, prévia, controle do celular e bandeja; falta decodificação por hardware e macOS) |
-| 5 | Saídas (webcam virtual, microfone, OBS) | 🟡 (webcam virtual no Linux; falta microfone e macOS) |
+| 5 | Saídas (webcam virtual, microfone, OBS) | 🟡 (webcam virtual e microfone no Linux; falta macOS) |
 | 6 | USB | ⬜ |
 | 7 | Robustez e segurança | 🟡 (reconexão automática; faltam testes negativos e medições) |
 | 8 | Empacotamento e release | 🟡 (APK assinado, repositório Flatpak próprio e atualizações; falta pacotes nativos) |
@@ -75,7 +75,7 @@ Detalhes e medições em [decisoes/fase1-spikes.md](decisoes/fase1-spikes.md).
 |---|---|---|
 | S1 | Celular → TCP → computador → V4L2 | ✅ com ressalvas (falta medir latência e conferir a orientação) |
 | S2 | Decodificação → dispositivo V4L2 | ✅ no OBS (a imagem do celular aparece); 🟡 Firefox e Chromium não testados |
-| S3 | Microfone virtual no PipeWire | 🟡 mecanismo validado (tom atravessa o nó); falta áudio do celular, sincronia e mixer do OBS |
+| S3 | Microfone virtual no PipeWire | 🟡 tom atravessa o nó nos testes, inclusive dentro do sandbox do Flatpak; falta o áudio de um celular de verdade, a sincronia e o mixer do OBS |
 | S4 | USB: `adb forward` no Android e `iproxy` no iPhone | 🟡 `adb forward` funciona (pelo transporte Wi-Fi do `adb`); falta o cabo USB e o iPhone |
 | S5 | iPhone com VideoToolbox e TLS | ⬜ (precisa do Mac) |
 | S6 | Plugin do OBS no Mac sem conta paga | ⬜ (precisa do Mac) |
@@ -108,7 +108,7 @@ Falta:
 
 - [x] **Orientação do vídeo enviado:** `profile.actual` ganhou `rotation`; o receptor gira a imagem para ficar em pé e a encaixa num quadro de tamanho fixo. Validado de ponta a ponta com um celular **simulado** até o `/dev/video10`; **falta validar com o celular de verdade** (a fórmula do Android só foi conferida na teoria).
 - [x] **Trocar câmera frontal e traseira** pelo botão do celular (painel e tela cheia), também com a transmissão ligada: o codificador não para, o vídeo congela por cerca de 1 s e a rotação enviada ao computador é refeita. A troca só é aceita se a câmera nova oferecer a resolução e o FPS em uso; senão aparece um aviso e nada muda. A prévia da frontal sai espelhada, o vídeo enviado não. Testes do app passam e foi **validado no celular de verdade** (prévia, troca com a transmissão ligada e imagem no OBS). Falta o botão no computador, que depende do controle pelo PC (`camera.switch` já existe no protocolo).
-- [ ] **Microfone:** AAC sob demanda, ligando e desligando sem derrubar o vídeo. A permissão só é pedida quando o usuário liga; `audio.set` liga e desliga pelo computador. No PC vira um microfone virtual do PipeWire (`pipewire-rs`; o mecanismo foi validado no spike S3).
+- [x] **Microfone** (**falta validar no celular de verdade**; Rust, Flutter e Kotlin compilam e os testes passam, o tom atravessa até o PipeWire): AAC sob demanda, ligando e desligando sem derrubar o vídeo. A permissão só é pedida quando o usuário liga; `audio.set` liga e desliga pelo computador. No PC vira um microfone virtual do PipeWire (`pw-loopback` e `pw-cat`, em vez de `pipewire-rs`; spike S3). O dispositivo "ConectDroidCam Microfone" existe, mudo, enquanto o celular está conectado; a escolha da fonte é feita no OBS ou no sistema. Sem compensação de atraso entre áudio e vídeo.
 - [x] Anunciar o serviço na rede (mDNS, `_conectdroidcam._tcp`) pelo `NsdManager`. **Falta validar no celular de verdade**; o lado do computador foi validado com um emissor simulado.
 - [x] **Transmissão em segundo plano no Android:** serviço em primeiro plano do tipo câmera enquanto transmite, com notificação (Parar, Trocar câmera), `WakeLock` parcial e trava de Wi-Fi de baixa latência. **Falta validar no celular de verdade** (tela apagada, outro app aberto, Android 14+).
 - [x] **Controles de câmera no celular:** zoom (pinça, botões 0,5×/1×/2× e controle deslizante; abaixo de 1× usa a grande-angular quando o aparelho expõe `CONTROL_ZOOM_RATIO`), toque para focar e medir a luz, compensação de exposição, travas de exposição e de cor e lanterna. **Falta** validar no aparelho, escolher a lente explicitamente e levar os controles ao protocolo para o PC comandar.
@@ -139,7 +139,7 @@ O app do Linux já recebe o vídeo: acha o celular na rede, pareia com código d
 ### Fase 5 — Saídas
 
 - [x] Linux, vídeo: tamanho fixo por sessão, com escala e letterbox, para a saída não mudar quando o celular gira (`cdc-core::filter`). Girar no meio da sessão reinicia o `ffmpeg`; **não foi medido** o que o OBS faz nesse instante com um celular de verdade.
-- [ ] Linux, áudio: nó `ConectDroidCam Microphone` no PipeWire.
+- [x] Linux, áudio: nó `ConectDroidCam Microfone` no PipeWire (falta validar com o celular).
 - [x] Linux: **assistente da primeira execução** (e botão "Verificar o sistema"): ffmpeg, módulo `v4l2loopback`, Secure Boot, webcams do ConectDroidCam e bandeja, com o comando de correção pronto para copiar; dicas de OBS e firewall. **Não detecta** o OBS em Flatpak nem o firewall de verdade (de dentro do Flatpak não dá para ver); são só dicas.
 - [ ] macOS: plugin do OBS (memória compartilhada e socket Unix) e instalador.
 - [ ] macOS: extensão de câmera, atrás de um gate (só compila com conta paga).

@@ -25,10 +25,10 @@ O script gera o bundle de release (`flutter build linux --release`), monta o Fla
 
 ## O que vai dentro
 
-- **ffmpeg 9.1 mínimo** (LGPL), compilado a partir do código-fonte pelo próprio manifesto. Só tem o que o app usa: decodificar H.264, escrever em `/dev/videoN` (saída `v4l2`) e gerar a prévia JPEG.
+- **ffmpeg 9.1 mínimo** (LGPL), compilado a partir do código-fonte pelo próprio manifesto. Só tem o que o app usa: decodificar H.264 e AAC, escrever em `/dev/videoN` (saída `v4l2`) gerar a prévia JPEG e converter o áudio para PCM.
 - O app, em `/app/bin`, com `libcdc_ffi.so` ao lado.
 - O script auxiliar `linux-webcam-virtual.sh`, em `/app/share/conectdroidcam/linux-webcam-virtual.sh`.
-- Permissões: rede (descoberta e conexão), janela (Wayland e X11) e `--device=all`, para as webcams virtuais.
+- Permissões: rede (descoberta e conexão), janela (Wayland e X11) `--device=all`, para as webcams virtuais, e `--filesystem=xdg-run/pipewire-0`, para o `pw-loopback` criar o microfone virtual.
 
 ## Publicação no Flathub (cancelada)
 

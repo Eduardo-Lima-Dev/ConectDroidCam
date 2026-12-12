@@ -804,6 +804,24 @@ class _ControlPanel extends ConsumerWidget {
             ),
           ),
         ],
+        if (state.preview != null) ...[
+          const SizedBox(height: 4),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: Icon(
+              state.microphone ? Icons.mic : Icons.mic_off_outlined,
+            ),
+            title: const Text('Microfone'),
+            subtitle: Text(
+              state.microphone
+                  ? 'Enviando o som do celular ao computador. Desliga sozinho '
+                        'quando o computador desconecta.'
+                  : 'Desligado. O celular só capta o som depois que você liga.',
+            ),
+            value: state.microphone,
+            onChanged: state.busy ? null : controller.setMicrophone,
+          ),
+        ],
         const SizedBox(height: 8),
         Text(
           'A conexão é criptografada. O computador novo só consegue ver a câmera depois '

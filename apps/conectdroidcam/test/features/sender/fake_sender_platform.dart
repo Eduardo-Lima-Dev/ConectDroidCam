@@ -61,6 +61,32 @@ class FakeSenderPlatform implements SenderPlatform {
   @override
   Future<void> openAppSettings() async => settingsOpened++;
 
+  bool micPermissionGranted = false;
+  bool micGrantOnRequest = true;
+  int micPermissionRequests = 0;
+  bool microphoneOn = false;
+  SenderException? setMicrophoneError;
+  final List<bool> microphoneCalls = [];
+
+  @override
+  Future<bool> hasMicPermission() async => micPermissionGranted;
+
+  @override
+  Future<bool> requestMicPermission() async {
+    micPermissionRequests++;
+    micPermissionGranted = micGrantOnRequest;
+    return micPermissionGranted;
+  }
+
+  @override
+  Future<bool> setMicrophone(bool enabled) async {
+    final error = setMicrophoneError;
+    if (error != null) throw error;
+    microphoneCalls.add(enabled);
+    microphoneOn = enabled;
+    return microphoneOn;
+  }
+
   @override
   Future<bool> requestCameraPermission() async {
     permissionRequests++;

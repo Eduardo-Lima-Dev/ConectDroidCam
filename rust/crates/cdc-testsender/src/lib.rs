@@ -1,4 +1,5 @@
 pub mod annexb;
+pub mod audio;
 
 use std::io::{self, BufWriter, Read, Write};
 use std::net::{Shutdown, TcpStream};
@@ -15,6 +16,7 @@ use cdc_protocol::{
 use thiserror::Error;
 
 use crate::annexb::{AccessUnitSplitter, extract_config, is_keyframe};
+use crate::audio::ToneSender;
 
 const FPS: u32 = 30;
 
@@ -337,6 +339,7 @@ struct Phone {
     options: Options,
     front: bool,
     running: Option<(Arc<AtomicBool>, thread::JoinHandle<()>)>,
+    tone: Option<ToneSender>,
     fps: u32,
     size: (u32, u32),
 }
@@ -380,6 +383,7 @@ impl Phone {
             },
             can_switch: true,
             streaming: self.streaming(),
+            audio: self.tone.is_some(),
         })
     }
 
@@ -445,6 +449,24 @@ impl Phone {
         self.send_capabilities()
     }
 
+    fn set_audio(&mut self, enabled: bool) -> Result<(), SenderError> {
+        match (enabled, self.tone.is_some()) {
+            (true, false) => {
+                self.tone = Some(ToneSender::start(
+                    &self.options.ffmpeg,
+                    Arc::clone(&self.socket),
+                )?);
+            }
+            (false, true) => {
+                if let Some(tone) = self.tone.take() {
+                    tone.stop();
+                }
+            }
+            _ => return Ok(()),
+        }
+        self.send_capabilities()
+    }
+
     fn stop(&mut self) -> Result<(), SenderError> {
         if let Some((flag, handle)) = self.running.take() {
             flag.store(true, Ordering::SeqCst);
@@ -462,6 +484,7 @@ pub fn serve_controllable(stream: TcpStream, options: &Options) -> Result<(), Se
         options: options.clone(),
         front: false,
         running: None,
+        tone: None,
         fps: 30,
         size: options.profile.dimensions(),
     };
@@ -493,6 +516,7 @@ pub fn serve_controllable(stream: TcpStream, options: &Options) -> Result<(), Se
                 phone.front = facing.map_or(!phone.front, |f| f == Facing::Front);
                 phone.send_capabilities()
             }
+            Ok(Message::AudioSet { enabled }) => phone.set_audio(enabled),
             Ok(Message::SessionStop) => break Ok(()),
             _ => Ok(()),
         };
@@ -500,6 +524,9 @@ pub fn serve_controllable(stream: TcpStream, options: &Options) -> Result<(), Se
             break Err(e);
         }
     };
+    if let Some(tone) = phone.tone.take() {
+        tone.stop();
+    }
     let _ = phone.stop();
     resultado
 }

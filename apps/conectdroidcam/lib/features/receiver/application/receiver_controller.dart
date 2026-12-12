@@ -787,6 +787,13 @@ class ReceiverController extends Notifier<ReceiverState> {
     await _command(() => _platform.switchCamera(front: !caps.front));
   }
 
+  Future<void> setPhoneMicrophone(bool enabled) async {
+    final caps = state.capabilities;
+    if (caps == null || caps.audio == enabled) return;
+    state = state.copyWith(error: () => null);
+    await _command(() => _platform.setMicrophone(enabled));
+  }
+
   void _recognizePhone(String fingerprint) {
     final key = _phoneKey(state.connectedTo ?? '');
     if (state.fingerprints[key] == fingerprint) return;

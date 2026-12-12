@@ -54,6 +54,9 @@ Future<String?> phoneStopStream() =>
 Future<String?> phoneSetFps({required int fps}) =>
     CdcCore.instance.api.crateApiPhoneSetFps(fps: fps);
 
+Future<String?> phoneSetAudio({required bool enabled}) =>
+    CdcCore.instance.api.crateApiPhoneSetAudio(enabled: enabled);
+
 Future<String?> phoneSwitchCamera({bool? front}) =>
     CdcCore.instance.api.crateApiPhoneSwitchCamera(front: front);
 
@@ -194,6 +197,7 @@ class ReceiverEvent {
   final bool streaming;
   final bool front;
   final bool canSwitch;
+  final bool audio;
 
   const ReceiverEvent({
     required this.kind,
@@ -216,6 +220,7 @@ class ReceiverEvent {
     required this.streaming,
     required this.front,
     required this.canSwitch,
+    required this.audio,
   });
 
   @override
@@ -239,7 +244,8 @@ class ReceiverEvent {
       fpsOptions.hashCode ^
       streaming.hashCode ^
       front.hashCode ^
-      canSwitch.hashCode;
+      canSwitch.hashCode ^
+      audio.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -265,7 +271,8 @@ class ReceiverEvent {
           fpsOptions == other.fpsOptions &&
           streaming == other.streaming &&
           front == other.front &&
-          canSwitch == other.canSwitch;
+          canSwitch == other.canSwitch &&
+          audio == other.audio;
 }
 
 enum ReceiverEventKind {

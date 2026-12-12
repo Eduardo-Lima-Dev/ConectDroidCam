@@ -130,6 +130,7 @@ class PhoneCapabilities {
     required this.front,
     required this.canSwitch,
     required this.streaming,
+    this.audio = false,
   });
 
   final List<PhoneMode> modes;
@@ -139,6 +140,8 @@ class PhoneCapabilities {
   final bool canSwitch;
 
   final bool streaming;
+
+  final bool audio;
 
   PhoneMode? find(int width, int height) =>
       modes.where((m) => m.width == width && m.height == height).firstOrNull;

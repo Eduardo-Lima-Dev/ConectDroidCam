@@ -83,7 +83,7 @@ Legenda: ✅ feito · 🟡 feito em parte · ⬜ não feito · ➖ não precisou
 | F-CEL-3 | **Controles de câmera**: zoom (pinça, 0,5×/1×/2×, controle deslizante), toque para focar e medir a luz, exposição, travas de exposição e cor, lanterna | 🟡 falta escolher a lente explicitamente (abaixo de 1× já usa a grande-angular quando o aparelho permite) e comandar pelo PC |
 | F-CEL-4 | Estabilização de vídeo ligável | ⬜ |
 | F-CEL-5 | Aviso de temperatura e bateria, com redução automática de FPS ou resolução | ⬜ |
-| F-CEL-6 | Microfone | ⬜ (no roadmap) |
+| F-CEL-6 | Microfone | ✅ falta validar no celular de verdade |
 | F-CEL-7 | QR code com o endereço | ⬜ |
 
 ### Computador (receptor)

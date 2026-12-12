@@ -107,6 +107,16 @@ cargo run -p cdc-testsender -- --profile fullhd --seconds 10      # um terminal
 cargo run -p cdc-testreceiver -- 127.0.0.1:47821 --seconds 10     # outro
 ```
 
+Para testar o **microfone**, o emissor simulado manda um tom de 1 kHz e o receptor liga o microfone virtual (precisa de PipeWire e de `ffmpeg` com AAC):
+
+```sh
+cd rust
+cargo run -p cdc-testsender -- --controllable --auto-pair                       # um terminal
+cargo run -p cdc-testreceiver -- 127.0.0.1:47821 --mic --do 2:audio:on --do 12:audio:off --seconds 15   # outro
+```
+
+Enquanto o áudio está ligado, `pw-record --target cdc_mic` grava o tom.
+
 Para simular um **celular em pé** e vê-lo aparecer sozinho na lista do app do computador:
 
 ```sh

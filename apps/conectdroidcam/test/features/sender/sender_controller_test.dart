@@ -407,4 +407,82 @@ void main() {
       expect(state().visibleAs, 'X');
     });
   });
+
+  group('microfone', () {
+    test('liga pedindo a permissão uma vez e depois não pede mais', () async {
+      await controller().start();
+
+      await controller().setMicrophone(true);
+      expect(platform.micPermissionRequests, 1);
+      expect(platform.microphoneCalls, [true]);
+      expect(state().microphone, isTrue);
+
+      await controller().setMicrophone(false);
+      await controller().setMicrophone(true);
+      expect(platform.micPermissionRequests, 1);
+      expect(platform.microphoneCalls, [true, false, true]);
+    });
+
+    test('não pede a permissão se ela já foi concedida', () async {
+      platform.micPermissionGranted = true;
+      await controller().start();
+
+      await controller().setMicrophone(true);
+
+      expect(platform.micPermissionRequests, 0);
+      expect(state().microphone, isTrue);
+    });
+
+    test('permissão negada não liga o microfone e explica', () async {
+      platform.micGrantOnRequest = false;
+      await controller().start();
+
+      await controller().setMicrophone(true);
+
+      expect(platform.microphoneCalls, isEmpty);
+      expect(state().microphone, isFalse);
+      expect(state().notice, contains('permissão do microfone'));
+    });
+
+    test('falha do aparelho desliga e mostra o motivo', () async {
+      platform.micPermissionGranted = true;
+      platform.setMicrophoneError = const SenderException('Mic ocupado');
+      await controller().start();
+
+      await controller().setMicrophone(true);
+
+      expect(state().microphone, isFalse);
+      expect(state().notice, 'Mic ocupado');
+    });
+
+    test('desligar sem a prévia aberta não faz nada', () async {
+      await controller().setMicrophone(true);
+
+      expect(platform.microphoneCalls, isEmpty);
+      expect(state().microphone, isFalse);
+    });
+
+    test('segue o estado que o celular informa, como ao desconectar', () async {
+      platform.micPermissionGranted = true;
+      await controller().start();
+      await controller().setMicrophone(true);
+
+      platform.emit(const MicrophoneEvent(false));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state().microphone, isFalse);
+    });
+
+    test('erro do microfone desliga e avisa', () async {
+      platform.micPermissionGranted = true;
+      await controller().start();
+      await controller().setMicrophone(true);
+
+      platform.emit(const MicrophoneErrorEvent('O microfone parou: x'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state().microphone, isFalse);
+      expect(state().notice, 'O microfone parou: x');
+    });
+  });
 }

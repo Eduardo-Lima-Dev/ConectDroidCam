@@ -9,6 +9,7 @@ PhoneCapabilities caps({
   bool streaming = false,
   bool front = false,
   bool canSwitch = true,
+  bool audio = false,
 }) => PhoneCapabilities(
   modes: const [
     PhoneMode(width: 1280, height: 720, available: true),
@@ -24,6 +25,7 @@ PhoneCapabilities caps({
   front: front,
   canSwitch: canSwitch,
   streaming: streaming,
+  audio: audio,
 );
 
 void main() {
@@ -117,6 +119,24 @@ void main() {
     platform.send(CapabilitiesUpdate(caps(canSwitch: false)));
     await tick();
     await controller().switchPhoneCamera();
+    expect(platform.commands, isEmpty);
+  });
+
+  test('liga e desliga o microfone do celular pelo estado informado', () async {
+    await controller().setPhoneMicrophone(true);
+    expect(platform.commands, ['mic on']);
+
+    platform.send(CapabilitiesUpdate(caps(audio: true)));
+    await tick();
+    expect(state().capabilities!.audio, isTrue);
+    await controller().setPhoneMicrophone(false);
+    expect(platform.commands.last, 'mic off');
+  });
+
+  test('pedir o microfone no estado em que ele já está não faz nada', () async {
+    platform.send(CapabilitiesUpdate(caps(audio: true)));
+    await tick();
+    await controller().setPhoneMicrophone(true);
     expect(platform.commands, isEmpty);
   });
 

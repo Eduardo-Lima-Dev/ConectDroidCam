@@ -34,17 +34,18 @@ class StreamingService : Service() {
                 intent?.getStringExtra(EXTRA_TITLE) ?: "Transmitindo a câmera",
                 intent?.getStringExtra(EXTRA_TEXT) ?: "",
                 intent?.getBooleanExtra(EXTRA_CAN_SWITCH, false) == true,
+                intent?.getBooleanExtra(EXTRA_MICROPHONE, false) == true,
             )
         }
         return START_NOT_STICKY
     }
 
-    private fun show(title: String, text: String, canSwitch: Boolean) {
+    private fun show(title: String, text: String, canSwitch: Boolean, microphone: Boolean) {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Transmissão", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Mostra que a câmera está sendo transmitida e permite parar"
+                    description = "Mostra que a câmera ou o microfone estão sendo transmitidos e permite parar"
                     setShowBadge(false)
                 },
             )
@@ -75,7 +76,9 @@ class StreamingService : Service() {
         val notification = builder.build()
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+                var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                if (microphone) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                startForeground(NOTIFICATION_ID, notification, type)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
@@ -137,6 +140,7 @@ class StreamingService : Service() {
         private const val EXTRA_TITLE = "titulo"
         private const val EXTRA_TEXT = "texto"
         private const val EXTRA_CAN_SWITCH = "podeTrocar"
+        private const val EXTRA_MICROPHONE = "microfone"
         private const val MAX_LOCK_MS = 6 * 60 * 60 * 1000L
 
         @Volatile
@@ -146,11 +150,12 @@ class StreamingService : Service() {
         var startError: String? = null
             private set
 
-        fun show(context: Context, title: String, text: String, canSwitch: Boolean): Boolean {
+        fun show(context: Context, title: String, text: String, canSwitch: Boolean, microphone: Boolean): Boolean {
             val intent = Intent(context, StreamingService::class.java)
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_TEXT, text)
                 .putExtra(EXTRA_CAN_SWITCH, canSwitch)
+                .putExtra(EXTRA_MICROPHONE, microphone)
             return try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)

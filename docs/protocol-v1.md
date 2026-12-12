@@ -36,6 +36,8 @@ Cabeçalho de 14 bytes, em big-endian, seguido do payload.
 - `length` acima do limite do tipo. A checagem acontece só com o cabeçalho, antes de alocar memória para o payload.
 - Conexão encerrada no meio de um frame. Encerrar antes do primeiro byte do cabeçalho é um fim limpo.
 
+**Áudio:** AAC-LC, 48 kHz, mono, 64 kbps. O emissor envia a configuração (tipo 3) antes do primeiro frame (tipo 4) e a reenvia a quem conecta com o áudio ligado. O receptor monta o cabeçalho ADTS de cada frame e decodifica. O áudio desliga sozinho quando o computador desconecta. Entre os dois fluxos só há o `pts_us` em comum; a v1 não compensa diferença de atraso.
+
 **Vídeo:** o `pts_us` é o instante de captura e serve de relógio único para sincronizar áudio e vídeo. Cada frame de vídeo é uma unidade de acesso completa. O emissor envia a configuração (tipo 1) antes do primeiro frame de vídeo e a repete se o encoder mudar de parâmetros. O receptor só começa a decodificar em um keyframe.
 
 ## 3. Mensagens de controle
@@ -59,11 +61,11 @@ Frames de tipo 0 carregam um objeto JSON com o envelope:
 | `profile.list` | Celular | `profiles[]`: `profile`, `available`, `reason?` | Disponibilidade de cada perfil, com o motivo quando indisponível |
 | `profile.set` | Computador | `profile`, `bitrateKbps?` | Escolhe o perfil |
 | `profile.actual` | Celular | `width`, `height`, `fps`, `bitrateKbps`, `rotation?` | O que o celular realmente entrega. É reenviado quando o FPS ou a rotação mudam com a transmissão ligada |
-| `capabilities` | Celular | `modes[]` (`width`, `height`, `available`, `maxFps`, `reason?`), `fpsOptions[]`, `facing` (`front`, `back`), `canSwitch`, `streaming` | O que a câmera em uso oferece e o estado do celular. Vai logo após a conexão e de novo a cada mudança (transmissão ligada ou parada, câmera trocada) |
+| `capabilities` | Celular | `modes[]` (`width`, `height`, `available`, `maxFps`, `reason?`), `fpsOptions[]`, `facing` (`front`, `back`), `canSwitch`, `streaming`, `audio` (microfone ligado; ausente vale `false`) | O que a câmera em uso oferece e o estado do celular. Vai logo após a conexão e de novo a cada mudança (transmissão ligada ou parada, câmera trocada) |
 | `stream.start` | Computador | `width`, `height`, `fps` | Manda o celular transmitir neste tamanho e FPS. Recusado com `error` `COMMAND_FAILED` se a resolução ou o FPS não existem ou se já transmite |
 | `stream.stop` | Computador | — | Manda o celular parar de transmitir, mantendo a conexão |
 | `fps.set` | Computador | `fps` | Muda o FPS com a transmissão ligada |
-| `audio.set` | Computador | `enabled` | Liga ou desliga o microfone |
+| `audio.set` | Computador | `enabled` | Liga ou desliga o microfone. Sem a permissão `RECORD_AUDIO`, o celular responde `error` `PERMISSION_DENIED_MIC` |
 | `camera.switch` | Computador | `facing?` (`front`, `back`) | Troca de câmera; sem `facing`, alterna |
 | `keyframe.request` | Computador | — | Pede um IDR |
 | `stats` | Celular | `fps`, `bitrateKbps`, `droppedFrames`, `queueMs` | Estatísticas da sessão |

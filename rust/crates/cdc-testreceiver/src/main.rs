@@ -40,11 +40,16 @@ fn parse_command(texto: &str) -> Result<cdc_protocol::Message, String> {
                 _ => return Err("use camera:front, camera:back ou camera:toggle".into()),
             },
         }),
+        "audio" => match valor {
+            "on" => Ok(Message::AudioSet { enabled: true }),
+            "off" => Ok(Message::AudioSet { enabled: false }),
+            _ => Err("use audio:on ou audio:off".into()),
+        },
         outro => Err(format!("comando desconhecido: {outro}")),
     }
 }
 
-const USO: &str = "uso: cdc-testreceiver HOST:PORTA [--seconds N] [--v4l2 DISPOSITIVO] [--dump ARQUIVO] [--canvas auto|horizontal|vertical] [--preview ARQUIVO.jpg] [--quiet]";
+const USO: &str = "uso: cdc-testreceiver HOST:PORTA [--seconds N] [--v4l2 DISPOSITIVO] [--dump ARQUIVO] [--canvas auto|horizontal|vertical] [--preview ARQUIVO.jpg] [--mic] [--do SEGUNDOS:COMANDO] [--quiet]";
 
 fn discover(seconds: u64) -> ExitCode {
     let _busca = match Discovery::start(|evento| match evento {
@@ -147,6 +152,10 @@ fn main() -> ExitCode {
                 script.push((quando, parse_command(comando)?));
                 Ok(())
             }),
+            "--mic" => {
+                options.microphone = true;
+                Ok(())
+            }
             "--quiet" => {
                 verbose = false;
                 Ok(())
@@ -235,6 +244,7 @@ fn main() -> ExitCode {
             front,
             can_switch,
             streaming,
+            audio,
         } => {
             let disponiveis: Vec<String> = modes
                 .iter()
@@ -242,8 +252,9 @@ fn main() -> ExitCode {
                 .map(|m| format!("{}x{}", m.width, m.height))
                 .collect();
             eprintln!(
-                "celular: {} · câmera {} (troca: {}) · FPS {:?} · resoluções {}",
+                "celular: {} · microfone {} · câmera {} (troca: {}) · FPS {:?} · resoluções {}",
                 if streaming { "transmitindo" } else { "parado" },
+                if audio { "ligado" } else { "desligado" },
                 if front { "frontal" } else { "traseira" },
                 if can_switch { "sim" } else { "não" },
                 fps_options,

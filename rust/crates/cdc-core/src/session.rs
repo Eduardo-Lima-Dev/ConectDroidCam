@@ -10,6 +10,7 @@ use cdc_protocol::{
 use cdc_security::{Identity, SecError, SecureLink, connect_secure, new_nonce, pairing_code};
 use thiserror::Error;
 
+use crate::audio::{AudioOutput, AudioTools};
 use crate::filter::{Canvas, OutputSize, canvas_size, normalize_rotation, video_filter};
 use crate::output::{DISCARD, Output, OutputError, Sink};
 use crate::stats::{LagTracker, Report};
@@ -57,6 +58,8 @@ pub struct SessionOptions {
     pub own_fingerprint: String,
     pub phone_fingerprint: String,
     pub preview: bool,
+    pub microphone: bool,
+    pub audio_tools: AudioTools,
 }
 
 impl Default for SessionOptions {
@@ -72,6 +75,8 @@ impl Default for SessionOptions {
             own_fingerprint: String::new(),
             phone_fingerprint: String::new(),
             preview: false,
+            microphone: false,
+            audio_tools: AudioTools::default(),
         }
     }
 }
@@ -119,6 +124,7 @@ pub enum SessionEvent {
         front: bool,
         can_switch: bool,
         streaming: bool,
+        audio: bool,
     },
     PairingCode {
         code: String,
@@ -288,6 +294,12 @@ pub fn run(
     stop.attach(&stream)?;
     let mut reader = BufReader::new(stream);
     let mut output = Output::new(&options.sink, &options.ffmpeg, options.preview)?;
+    let mut audio = AudioOutput::new(&options.ffmpeg, options.audio_tools.clone());
+    if options.microphone
+        && let Err(aviso) = audio.start_source()
+    {
+        on_event(SessionEvent::Notice(aviso));
+    }
 
     let platform = if cfg!(target_os = "macos") {
         Platform::Macos
@@ -367,7 +379,11 @@ pub fn run(
                         facing,
                         can_switch,
                         streaming,
+                        audio: audio_on,
                     } => {
+                        if !audio_on && audio.is_playing() {
+                            audio.stop_pipeline();
+                        }
                         if !streaming && (feeding || profile.is_some()) {
                             output.finish();
                             feeding = false;
@@ -381,6 +397,7 @@ pub fn run(
                             front: facing == Facing::Front,
                             can_switch,
                             streaming,
+                            audio: audio_on,
                         });
                     }
                     Message::Error {
@@ -516,7 +533,17 @@ pub fn run(
                     window_frames += 1;
                     window_bytes += frame.payload.len() as u64;
                 }
-                FrameType::AudioConfig | FrameType::Audio => {}
+                FrameType::AudioConfig => {
+                    if let Err(aviso) = audio.set_config(&frame.payload) {
+                        on_event(SessionEvent::Notice(aviso));
+                    }
+                }
+                FrameType::Audio => {
+                    report.audio_frames += 1;
+                    if let Err(aviso) = audio.write(&frame.payload) {
+                        on_event(SessionEvent::Notice(aviso));
+                    }
+                }
             }
 
             while let Some(quadro) = output.next_preview() {
@@ -542,6 +569,7 @@ pub fn run(
 
     let _ = stop.send(&Message::SessionStop);
     output.finish();
+    audio.finish();
     stop.stop();
     resultado?;
 

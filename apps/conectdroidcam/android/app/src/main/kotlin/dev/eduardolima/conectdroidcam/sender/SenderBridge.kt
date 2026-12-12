@@ -25,6 +25,7 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
     EventChannel.StreamHandler,
     StreamServer.Listener,
     VideoEncoder.Listener,
+    AudioEncoder.Listener,
     StreamingService.Actions {
     private val main = Handler(Looper.getMainLooper())
     private val textures = engine.renderer
@@ -32,12 +33,14 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
 
     private var camera: CameraController? = null
     private var encoder: VideoEncoder? = null
+    private var audio: AudioEncoder? = null
     private var server: StreamServer? = null
 
     private var startedByRemote = false
     private val advertiser = NsdAdvertiser(activity)
     private val security = PhoneSecurity(activity)
     private var pendingPermission: MethodChannel.Result? = null
+    private var pendingMicPermission: MethodChannel.Result? = null
     private var statsTask: Runnable? = null
     private var lastCounters: StreamServer.Counters? = null
     private var lastStatsAtMs = 0L
@@ -62,6 +65,9 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
     private fun hasCameraPermission() =
         activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
+    private fun hasMicPermission() =
+        activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
     private fun ensureCamera(): CameraController =
         camera ?: CameraController(activity, textures) { message, recoverable -> fatal(message, recoverable) }
             .also { camera = it }
@@ -71,6 +77,10 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
             when (call.method) {
                 "hasCameraPermission" -> result.success(hasCameraPermission())
                 "requestCameraPermission" -> requestCameraPermission(result)
+                "hasMicPermission" -> result.success(hasMicPermission())
+                "requestMicPermission" -> requestMicPermission(result)
+                "microphoneEnabled" -> result.success(audio != null)
+                "setMicrophone" -> setMicrophone(call.argument<Boolean>("enabled") == true, result)
                 "openAppSettings" -> {
                     activity.startActivity(
                         Intent(
@@ -152,17 +162,31 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
     }
 
     private fun updateNotification() {
-        if (encoder == null) return
         val cam = camera ?: return
-        val size = streamSize ?: return
-        val title = clientName?.let { "Transmitindo para $it" } ?: "Transmitindo a câmera"
+        val mic = audio != null
+        val size = streamSize
+        if (encoder == null && !mic) return
+        val destino = clientName?.let { " para $it" } ?: ""
+        val title = when {
+            encoder != null && mic -> "Transmitindo câmera e microfone$destino"
+            encoder != null -> clientName?.let { "Transmitindo para $it" } ?: "Transmitindo a câmera"
+            else -> "Transmitindo o microfone$destino"
+        }
         val lens = if (cam.isFrontFacing) "câmera frontal" else "câmera traseira"
-        StreamingService.show(
-            activity,
-            title,
-            "${size.width}×${size.height} a ${cam.targetFps} FPS · $lens",
-            cam.canSwitch(),
-        )
+        val text = when {
+            size != null -> "${size.width}×${size.height} a ${cam.targetFps} FPS · $lens" +
+                if (mic) " · microfone ligado" else ""
+            else -> "Microfone ligado"
+        }
+        StreamingService.show(activity, title, text, cam.canSwitch() && encoder != null, mic)
+    }
+
+    private fun refreshService() {
+        if (encoder == null && audio == null) {
+            StreamingService.hide(activity)
+        } else {
+            updateNotification()
+        }
     }
 
     private fun askNotificationsOnce() {
@@ -198,11 +222,71 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
         activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
     }
 
+    private fun requestMicPermission(result: MethodChannel.Result) {
+        if (hasMicPermission()) return result.success(true)
+        pendingMicPermission?.success(false)
+        pendingMicPermission = result
+        activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+    }
+
     fun onPermissionResult(requestCode: Int, grantResults: IntArray) {
-        if (requestCode != REQUEST_CAMERA) return
         val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-        pendingPermission?.success(granted)
-        pendingPermission = null
+        when (requestCode) {
+            REQUEST_CAMERA -> {
+                pendingPermission?.success(granted)
+                pendingPermission = null
+            }
+            REQUEST_MIC -> {
+                pendingMicPermission?.success(granted)
+                pendingMicPermission = null
+            }
+        }
+    }
+
+    private fun setMicrophone(enabled: Boolean, result: MethodChannel.Result) {
+        doSetMicrophone(enabled) { outcome ->
+            outcome.fold(
+                onSuccess = { result.success(audio != null) },
+                onFailure = { result.error("microphone", it.message ?: "Não consegui ligar o microfone", null) },
+            )
+        }
+    }
+
+    private class MicPermissionDenied : IllegalStateException(
+        "Sem permissão do microfone. Ligue o microfone no celular uma vez para permitir.",
+    )
+
+    private fun doSetMicrophone(enabled: Boolean, done: (Result<Unit>) -> Unit) {
+        if (enabled == (audio != null)) return done(Result.success(Unit))
+        if (!enabled) {
+            stopAudio()
+            return done(Result.success(Unit))
+        }
+        if (server == null) return done(Result.failure(IllegalStateException("O servidor não está ligado")))
+        if (!hasMicPermission()) return done(Result.failure(MicPermissionDenied()))
+        val encoder = AudioEncoder(this)
+        try {
+            server?.setAudioConfig(null)
+            encoder.start()
+        } catch (e: Exception) {
+            encoder.stop()
+            return done(Result.failure(IllegalStateException(e.message ?: "Não consegui abrir o microfone")))
+        }
+        audio = encoder
+        publishCapabilities()
+        refreshService()
+        events?.success(mapOf("event" to "audio", "enabled" to true))
+        done(Result.success(Unit))
+    }
+
+    private fun stopAudio() {
+        val encoder = audio ?: return
+        audio = null
+        encoder.stop()
+        server?.setAudioConfig(null)
+        publishCapabilities()
+        refreshService()
+        events?.success(mapOf("event" to "audio", "enabled" to false))
     }
 
     private fun cameraModes(cam: CameraController): List<Map<String, Any?>> =
@@ -439,6 +523,7 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
             put("facing", if (cam.isFrontFacing) "front" else "back")
             put("canSwitch", cam.canSwitch())
             put("streaming", encoder != null)
+            put("audio", audio != null)
         }
         currentServer.setCapabilities(frame)
     }
@@ -480,6 +565,15 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
             "fps.set" -> doSetFps(message.optInt("fps", 0)) { outcome ->
                 outcome.fold(onSuccess = { notifyRemoteState() }, onFailure = { refuse(it.message) })
             }
+            "audio.set" -> doSetMicrophone(message.optBoolean("enabled", false)) { outcome ->
+                outcome.onFailure {
+                    if (it is MicPermissionDenied) {
+                        server?.sendError(it.message ?: "Sem permissão do microfone", "PERMISSION_DENIED_MIC")
+                    } else {
+                        refuse(it.message)
+                    }
+                }
+            }
             "camera.switch" -> {
                 val front = when (message.optString("facing")) {
                     "front" -> true
@@ -511,12 +605,13 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
         startedByRemote = false
         server?.clearStream()
         publishCapabilities()
-        StreamingService.hide(activity)
+        refreshService()
         main.post { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
     fun stopAll() {
         stopStreaming()
+        stopAudio()
         advertiser.stop()
         server?.stop()
         server = null
@@ -571,6 +666,7 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
     override fun onClientDisconnected() {
         main.post {
             clientName = null
+            stopAudio()
             updateNotification()
             events?.success(mapOf("event" to "client", "connected" to false))
             if (startedByRemote && encoder != null) {
@@ -610,6 +706,23 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
         fatal("Erro do codificador: ${error.message}")
     }
 
+    override fun onAudioConfig(data: ByteArray) {
+        server?.setAudioConfig(data)
+    }
+
+    override fun onAudioFrame(data: ByteArray, ptsUs: Long) {
+        server?.onAudio(data, ptsUs)
+    }
+
+    override fun onAudioError(error: Exception) {
+        main.post {
+            stopAudio()
+            events?.success(
+                mapOf("event" to "audioError", "message" to "O microfone parou: ${error.message}"),
+            )
+        }
+    }
+
     override fun onListen(arguments: Any?, sink: EventChannel.EventSink?) {
         events = sink
     }
@@ -625,6 +738,7 @@ class SenderBridge(private val activity: Activity, engine: FlutterEngine) :
         const val APP_VERSION = "0.1.0"
         private const val REQUEST_CAMERA = 4821
         private const val REQUEST_NOTIFICATIONS = 4823
+        private const val REQUEST_MIC = 4824
         private const val PREFS = "conectdroidcam"
         private const val ASKED_NOTIFICATIONS = "pediu_notificacao_transmissao"
     }

@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 pub struct Report {
     pub actual: Option<(u32, u32, u32)>,
     pub video_frames: u64,
+    pub audio_frames: u64,
     pub keyframes: u64,
     pub bytes: u64,
     pub seconds: f64,

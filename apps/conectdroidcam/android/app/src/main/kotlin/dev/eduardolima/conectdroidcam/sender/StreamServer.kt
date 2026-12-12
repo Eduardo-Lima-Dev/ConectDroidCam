@@ -49,7 +49,9 @@ class StreamServer(
     @Volatile private var profiles: List<Map<String, Any?>> = emptyList()
 
     @Volatile private var capabilities: Protocol.Frame? = null
+    @Volatile private var audioConfig: ByteArray? = null
     private var basePtsUs = -1L
+    private var audioBasePtsUs = -1L
 
     private data class StreamInfo(
         val width: Int,
@@ -77,13 +79,25 @@ class StreamServer(
         client?.enqueueControl(frame)
     }
 
-    fun sendError(message: String) {
+    fun sendError(message: String, code: String = "COMMAND_FAILED") {
         client?.enqueueControl(
             Protocol.control("error") {
-                put("code", "COMMAND_FAILED")
+                put("code", code)
                 put("message", message)
             },
         )
+    }
+
+    fun setAudioConfig(data: ByteArray?) {
+        audioConfig = data
+        audioBasePtsUs = -1L
+        if (data != null) client?.enqueueControl(Protocol.Frame(Protocol.TYPE_AUDIO_CONFIG, 0, 0, data))
+    }
+
+    fun onAudio(data: ByteArray, ptsUs: Long) {
+        val current = client ?: return
+        if (audioBasePtsUs < 0) audioBasePtsUs = ptsUs
+        current.enqueueAudio(Protocol.Frame(Protocol.TYPE_AUDIO, 0, maxOf(0L, ptsUs - audioBasePtsUs), data))
     }
 
     fun updateFps(fps: Int) {
@@ -175,6 +189,7 @@ class StreamServer(
         private val lock = Object()
         private val controlQueue = ArrayDeque<Protocol.Frame>()
         private val videoQueue = ArrayDeque<Protocol.Frame>()
+        private val audioQueue = ArrayDeque<Protocol.Frame>()
         private var waitingKeyframe = true
         @Volatile private var closed = false
         private val peer = socket.remoteSocketAddress.toString().trimStart('/')
@@ -246,6 +261,7 @@ class StreamServer(
             capabilities?.let { enqueueControl(it) }
             if (info.width > 0) enqueueControl(profileActualFrame())
             videoConfig?.let { enqueueControl(Protocol.Frame(Protocol.TYPE_VIDEO_CONFIG, 0, 0, it)) }
+            audioConfig?.let { enqueueControl(Protocol.Frame(Protocol.TYPE_AUDIO_CONFIG, 0, 0, it)) }
             announced = true
             listener.onClientConnected(
                 peer,
@@ -258,6 +274,15 @@ class StreamServer(
             if (!authorized && !force) return
             synchronized(lock) {
                 controlQueue.add(frame)
+                lock.notifyAll()
+            }
+        }
+
+        fun enqueueAudio(frame: Protocol.Frame) {
+            if (!authorized) return
+            synchronized(lock) {
+                if (audioQueue.size >= MAX_PENDING_AUDIO) audioQueue.pollFirst()
+                audioQueue.add(frame)
                 lock.notifyAll()
             }
         }
@@ -370,8 +395,8 @@ class StreamServer(
                 val out = BufferedOutputStream(socket.getOutputStream(), 64 * 1024)
                 while (!closed) {
                     val frame = synchronized(lock) {
-                        while (!closed && controlQueue.isEmpty() && videoQueue.isEmpty()) lock.wait()
-                        controlQueue.pollFirst() ?: videoQueue.pollFirst()
+                        while (!closed && controlQueue.isEmpty() && audioQueue.isEmpty() && videoQueue.isEmpty()) lock.wait()
+                        controlQueue.pollFirst() ?: audioQueue.pollFirst() ?: videoQueue.pollFirst()
                     } ?: break
                     Protocol.write(out, frame)
                     if (frame.type == Protocol.TYPE_VIDEO) {
@@ -427,7 +452,7 @@ class StreamServer(
                                 )
                             },
                         )
-                        "stream.start", "stream.stop", "fps.set", "camera.switch" ->
+                        "stream.start", "stream.stop", "fps.set", "camera.switch", "audio.set" ->
                             listener.onCommand(type, message)
                     }
                 }
@@ -457,6 +482,7 @@ class StreamServer(
 
     private companion object {
         const val MAX_PENDING_VIDEO = 6
+        const val MAX_PENDING_AUDIO = 100
         const val HANDSHAKE_TIMEOUT_MS = 10_000
 
         const val PAIRING_TTL_MS = 120_000L
